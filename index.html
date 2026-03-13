@@ -4,56 +4,58 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="IAN LOCK">
-  <meta name="theme-color" content="#1a1a18">
+  <meta name="theme-color" content="#ffffff">
   <title>IAN LOCK</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@700&family=Cinzel:wght@700&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
-      height: 100%;
-      background: #1a1a18;
+      min-height: 100%;
+      background: #f5f5f3;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-family: 'Courier New', monospace;
+      font-family: 'Rajdhani', sans-serif;
     }
     #app {
       width: 100%;
-      max-width: 380px;
-      padding: 40px 24px 48px;
+      max-width: 360px;
+      padding: 40px 20px 48px;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 20px;
     }
     #brand {
-      font-family: 'Georgia', serif;
-      font-size: 26px;
+      font-family: 'Cinzel', serif;
+      font-size: 24px;
       font-weight: 700;
       letter-spacing: 0.28em;
-      color: #fff;
+      color: #2C2C2A;
       text-align: center;
       padding-bottom: 10px;
-      border-bottom: 1.5px solid rgba(255,255,255,0.2);
+      border-bottom: 1.5px solid #ccc;
       width: 100%;
     }
     #msg {
       font-size: 15px;
-      font-weight: 500;
+      font-weight: 700;
       text-align: center;
       min-height: 22px;
       color: transparent;
-      transition: color 0.2s;
+      font-family: 'Rajdhani', sans-serif;
     }
-    .msg-ok  { color: #5DCAA5 !important; }
-    .msg-err { color: #F0997B !important; }
+    .msg-ok  { color: #1D9E75 !important; }
+    .msg-err { color: #D85A30 !important; }
+
     #keypad-view { width: 100%; }
     #door-view {
       display: none;
       flex-direction: column;
       align-items: center;
-      gap: 16px;
+      gap: 12px;
       width: 100%;
     }
     .door-open #door-panel { animation: swingOpen 1s cubic-bezier(0.4,0,0.2,1) forwards; }
@@ -64,25 +66,33 @@
     }
     @keyframes shakeIt {
       0%,100% { transform: translateX(0); }
-      18%  { transform: translateX(-12px); }
-      36%  { transform: translateX(12px); }
-      54%  { transform: translateX(-8px); }
-      72%  { transform: translateX(8px); }
-      88%  { transform: translateX(-4px); }
+      18%  { transform: translateX(-10px); }
+      36%  { transform: translateX(10px); }
+      54%  { transform: translateX(-7px); }
+      72%  { transform: translateX(7px); }
+      88%  { transform: translateX(-3px); }
     }
+
     #keypad {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 14px;
+      gap: 12px;
       width: 100%;
     }
-    .key {
-      height: 88px;
+
+    .key-wrap {
+      position: relative;
       width: 100%;
+      padding-bottom: 100%;
+    }
+    .key {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
       border-radius: 50%;
       background: #2C2C2A;
       border: none;
-      font-size: 52px;
+      font-size: 42px;
       font-weight: 700;
       color: #fff;
       cursor: pointer;
@@ -90,22 +100,20 @@
       align-items: center;
       justify-content: center;
       user-select: none;
-      font-family: 'Courier New', monospace;
-      box-shadow: 0 5px 0 #0a0a09, 0 7px 16px rgba(0,0,0,0.5);
+      -webkit-user-select: none;
+      font-family: 'Rajdhani', sans-serif;
+      box-shadow: 0 5px 0 #111, 0 7px 14px rgba(0,0,0,0.35);
       outline: none;
       transition: transform 0.08s, box-shadow 0.08s;
-      overflow: hidden;
-      -webkit-user-select: none;
     }
     .key:active {
       transform: translateY(4px);
-      box-shadow: 0 1px 0 #0a0a09, 0 2px 6px rgba(0,0,0,0.4);
+      box-shadow: 0 1px 0 #111, 0 2px 6px rgba(0,0,0,0.3);
     }
+    /* *0# 은 숫자와 동일한 #2C2C2A 색상 */
     .key.sp {
-      font-size: 22px;
-      font-weight: 700;
-      background: #3a3a38;
-      box-shadow: 0 5px 0 #111, 0 7px 16px rgba(0,0,0,0.4);
+      background: #2C2C2A;
+      box-shadow: 0 5px 0 #111, 0 7px 14px rgba(0,0,0,0.35);
     }
     .key.sp:active {
       transform: translateY(4px);
@@ -141,71 +149,89 @@
     let savedPW='',savedPat='',setupMode=null,tempPW='',resolvedBuf=[],busy=false;
     let layout=[1,2,3,4,5,6,7,8,9];
 
-    function shuffle(a){const r=[...a];for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]];}return r;}
+    function shuffle(a){
+      const r=[...a];
+      for(let i=r.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [r[i],r[j]]=[r[j],r[i]];
+      }
+      return r;
+    }
+
+    function makeKey(k){
+      const isSp=k==='*'||k==='#'||k===0;
+      const wrap=document.createElement('div');
+      wrap.className='key-wrap';
+      const btn=document.createElement('button');
+      btn.className='key'+(isSp?' sp':'');
+      btn.textContent=k;
+      btn.addEventListener('click',()=>handleKey(k));
+      wrap.appendChild(btn);
+      return wrap;
+    }
 
     function buildKeypad(rand){
       if(rand) layout=shuffle([1,2,3,4,5,6,7,8,9]);
-      const kp=document.getElementById('keypad');kp.innerHTML='';
-      [...layout,'*',0,'#'].forEach(k=>{
-        const isSp=k==='*'||k==='#'||k===0;
-        const btn=document.createElement('button');
-        btn.className='key'+(isSp?' sp':'');
-        btn.textContent=k;
-        btn.addEventListener('click',()=>handleKey(k));
-        kp.appendChild(btn);
-      });
+      const kp=document.getElementById('keypad');
+      kp.innerHTML='';
+      [...layout,'*',0,'#'].forEach(k=>kp.appendChild(makeKey(k)));
     }
 
     function buildSetupKeypad(){
       layout=[1,2,3,4,5,6,7,8,9];
-      const kp=document.getElementById('keypad');kp.innerHTML='';
-      [1,2,3,4,5,6,7,8,9,'*',0,'#'].forEach(k=>{
-        const isSp=k==='*'||k==='#'||k===0;
-        const btn=document.createElement('button');
-        btn.className='key'+(isSp?' sp':'');
-        btn.textContent=k;
-        btn.addEventListener('click',()=>handleKey(k));
-        kp.appendChild(btn);
-      });
+      const kp=document.getElementById('keypad');
+      kp.innerHTML='';
+      [1,2,3,4,5,6,7,8,9,'*',0,'#'].forEach(k=>kp.appendChild(makeKey(k)));
     }
 
-    function setMsg(t,cls){const el=document.getElementById('msg');el.className=cls||'';el.textContent=t;}
+    function setMsg(t,cls){
+      const el=document.getElementById('msg');
+      el.className=cls||'';
+      el.textContent=t;
+    }
 
     function showKeypad(){
       document.getElementById('keypad-view').style.display='block';
-      const dv=document.getElementById('door-view');dv.style.display='none';dv.className='';
+      const dv=document.getElementById('door-view');
+      dv.style.display='none'; dv.className='';
     }
 
     function showDoor(state){
       document.getElementById('keypad-view').style.display='none';
-      const dv=document.getElementById('door-view');dv.style.display='flex';
+      const dv=document.getElementById('door-view');
+      dv.style.display='flex';
       const panel=document.getElementById('door-panel');
-      panel.style.animation='none';void panel.offsetWidth;panel.style.animation='';
+      panel.style.animation='none'; void panel.offsetWidth; panel.style.animation='';
       dv.className=state==='open'?'door-open':'door-shake';
     }
 
     function getLine(num,pat){
-      const idx=layout.indexOf(num);if(idx===-1)return[];
-      if(pat==='*'){const row=Math.floor(idx/3);return layout.slice(row*3,row*3+3);}
-      else{const col=idx%3;return[layout[col],layout[col+3],layout[col+6]];}
+      const idx=layout.indexOf(num);
+      if(idx===-1) return [];
+      if(pat==='*'){ const row=Math.floor(idx/3); return layout.slice(row*3,row*3+3); }
+      else { const col=idx%3; return [layout[col],layout[col+3],layout[col+6]]; }
     }
 
     function handleKey(k){
-      if(busy)return;
+      if(busy) return;
       if(savedPW===''&&setupMode===null){
         if(k==='*'){setupMode='*';tempPW='';buildSetupKeypad();return;}
         if(k==='#'){setupMode='#';tempPW='';buildSetupKeypad();return;}
         return;
       }
       if(setupMode!==null){
-        if(k==='*'||k==='#'||k===0)return;
+        if(k==='*'||k==='#'||k===0) return;
         tempPW+=String(k);
-        if(tempPW.length>=4){savedPW=tempPW;savedPat=setupMode;setupMode=null;tempPW='';resolvedBuf=[];buildKeypad(true);}
+        if(tempPW.length>=4){
+          savedPW=tempPW; savedPat=setupMode;
+          setupMode=null; tempPW=''; resolvedBuf=[];
+          buildKeypad(true);
+        }
         return;
       }
       if(k==='*'){setupMode='*';savedPW='';savedPat='';tempPW='';resolvedBuf=[];buildSetupKeypad();return;}
       if(k==='#'){setupMode='#';savedPW='';savedPat='';tempPW='';resolvedBuf=[];buildSetupKeypad();return;}
-      if(k===0)return;
+      if(k===0) return;
 
       const pressed=parseInt(k);
       const pwDigit=parseInt(savedPW[resolvedBuf.length]);
@@ -217,10 +243,10 @@
         busy=true;
         const ok=resolvedBuf.every((v,i)=>v===parseInt(savedPW[i]));
         if(ok){
-          showDoor('open');setMsg('열렸습니다!','msg-ok');
+          showDoor('open'); setMsg('열렸습니다!','msg-ok');
           setTimeout(()=>{showKeypad();resolvedBuf=[];busy=false;buildKeypad(true);setMsg('');},2400);
-        }else{
-          showDoor('shake');setMsg('잘못된 비밀번호입니다','msg-err');
+        } else {
+          showDoor('shake'); setMsg('잘못된 비밀번호입니다','msg-err');
           setTimeout(()=>{showKeypad();resolvedBuf=[];busy=false;buildKeypad(true);setMsg('');},1600);
         }
       }
