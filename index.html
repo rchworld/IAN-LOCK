@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="IAN LOCK">
+  <meta name="theme-color" content="#1a1a18">
+  <title>IAN LOCK</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      height: 100%;
+      background: #1a1a18;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Courier New', monospace;
+    }
+    #app {
+      width: 100%;
+      max-width: 380px;
+      padding: 40px 24px 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+    #brand {
+      font-family: 'Georgia', serif;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 0.28em;
+      color: #fff;
+      text-align: center;
+      padding-bottom: 10px;
+      border-bottom: 1.5px solid rgba(255,255,255,0.2);
+      width: 100%;
+    }
+    #msg {
+      font-size: 15px;
+      font-weight: 500;
+      text-align: center;
+      min-height: 22px;
+      color: transparent;
+      transition: color 0.2s;
+    }
+    .msg-ok  { color: #5DCAA5 !important; }
+    .msg-err { color: #F0997B !important; }
+    #keypad-view { width: 100%; }
+    #door-view {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      width: 100%;
+    }
+    .door-open #door-panel { animation: swingOpen 1s cubic-bezier(0.4,0,0.2,1) forwards; }
+    .door-shake #door-panel { animation: shakeIt 0.55s ease forwards; }
+    @keyframes swingOpen {
+      0%   { transform: perspective(400px) rotateY(0deg); }
+      100% { transform: perspective(400px) rotateY(-75deg); }
+    }
+    @keyframes shakeIt {
+      0%,100% { transform: translateX(0); }
+      18%  { transform: translateX(-12px); }
+      36%  { transform: translateX(12px); }
+      54%  { transform: translateX(-8px); }
+      72%  { transform: translateX(8px); }
+      88%  { transform: translateX(-4px); }
+    }
+    #keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      width: 100%;
+    }
+    .key {
+      height: 88px;
+      width: 100%;
+      border-radius: 50%;
+      background: #2C2C2A;
+      border: none;
+      font-size: 52px;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      font-family: 'Courier New', monospace;
+      box-shadow: 0 5px 0 #0a0a09, 0 7px 16px rgba(0,0,0,0.5);
+      outline: none;
+      transition: transform 0.08s, box-shadow 0.08s;
+      overflow: hidden;
+      -webkit-user-select: none;
+    }
+    .key:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #0a0a09, 0 2px 6px rgba(0,0,0,0.4);
+    }
+    .key.sp {
+      font-size: 22px;
+      font-weight: 700;
+      background: #3a3a38;
+      box-shadow: 0 5px 0 #111, 0 7px 16px rgba(0,0,0,0.4);
+    }
+    .key.sp:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #111, 0 2px 6px rgba(0,0,0,0.3);
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="brand">IAN LOCK</div>
+    <div id="msg"></div>
+    <div id="keypad-view">
+      <div id="keypad"></div>
+    </div>
+    <div id="door-view">
+      <svg viewBox="0 0 180 220" xmlns="http://www.w3.org/2000/svg" width="200" height="244">
+        <rect x="8" y="8" width="164" height="210" rx="6" fill="#5F5E5A"/>
+        <rect x="14" y="14" width="152" height="198" rx="4" fill="#2C2C2A"/>
+        <g id="door-panel" style="transform-origin:14px 110px;">
+          <rect x="14" y="14" width="152" height="198" rx="4" fill="#444441"/>
+          <rect x="22" y="22" width="136" height="88" rx="3" fill="#3a3a38"/>
+          <rect x="22" y="118" width="136" height="86" rx="3" fill="#3a3a38"/>
+          <circle cx="136" cy="113" r="9" fill="#888780"/>
+          <circle cx="136" cy="113" r="5" fill="#B4B2A9"/>
+          <rect x="140" y="110" width="18" height="6" rx="3" fill="#888780"/>
+        </g>
+        <rect x="8" y="208" width="164" height="10" rx="3" fill="#444441"/>
+      </svg>
+    </div>
+  </div>
+
+  <script>
+    let savedPW='',savedPat='',setupMode=null,tempPW='',resolvedBuf=[],busy=false;
+    let layout=[1,2,3,4,5,6,7,8,9];
+
+    function shuffle(a){const r=[...a];for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]];}return r;}
+
+    function buildKeypad(rand){
+      if(rand) layout=shuffle([1,2,3,4,5,6,7,8,9]);
+      const kp=document.getElementById('keypad');kp.innerHTML='';
+      [...layout,'*',0,'#'].forEach(k=>{
+        const isSp=k==='*'||k==='#'||k===0;
+        const btn=document.createElement('button');
+        btn.className='key'+(isSp?' sp':'');
+        btn.textContent=k;
+        btn.addEventListener('click',()=>handleKey(k));
+        kp.appendChild(btn);
+      });
+    }
+
+    function buildSetupKeypad(){
+      layout=[1,2,3,4,5,6,7,8,9];
+      const kp=document.getElementById('keypad');kp.innerHTML='';
+      [1,2,3,4,5,6,7,8,9,'*',0,'#'].forEach(k=>{
+        const isSp=k==='*'||k==='#'||k===0;
+        const btn=document.createElement('button');
+        btn.className='key'+(isSp?' sp':'');
+        btn.textContent=k;
+        btn.addEventListener('click',()=>handleKey(k));
+        kp.appendChild(btn);
+      });
+    }
+
+    function setMsg(t,cls){const el=document.getElementById('msg');el.className=cls||'';el.textContent=t;}
+
+    function showKeypad(){
+      document.getElementById('keypad-view').style.display='block';
+      const dv=document.getElementById('door-view');dv.style.display='none';dv.className='';
+    }
+
+    function showDoor(state){
+      document.getElementById('keypad-view').style.display='none';
+      const dv=document.getElementById('door-view');dv.style.display='flex';
+      const panel=document.getElementById('door-panel');
+      panel.style.animation='none';void panel.offsetWidth;panel.style.animation='';
+      dv.className=state==='open'?'door-open':'door-shake';
+    }
+
+    function getLine(num,pat){
+      const idx=layout.indexOf(num);if(idx===-1)return[];
+      if(pat==='*'){const row=Math.floor(idx/3);return layout.slice(row*3,row*3+3);}
+      else{const col=idx%3;return[layout[col],layout[col+3],layout[col+6]];}
+    }
+
+    function handleKey(k){
+      if(busy)return;
+      if(savedPW===''&&setupMode===null){
+        if(k==='*'){setupMode='*';tempPW='';buildSetupKeypad();return;}
+        if(k==='#'){setupMode='#';tempPW='';buildSetupKeypad();return;}
+        return;
+      }
+      if(setupMode!==null){
+        if(k==='*'||k==='#'||k===0)return;
+        tempPW+=String(k);
+        if(tempPW.length>=4){savedPW=tempPW;savedPat=setupMode;setupMode=null;tempPW='';resolvedBuf=[];buildKeypad(true);}
+        return;
+      }
+      if(k==='*'){setupMode='*';savedPW='';savedPat='';tempPW='';resolvedBuf=[];buildSetupKeypad();return;}
+      if(k==='#'){setupMode='#';savedPW='';savedPat='';tempPW='';resolvedBuf=[];buildSetupKeypad();return;}
+      if(k===0)return;
+
+      const pressed=parseInt(k);
+      const pwDigit=parseInt(savedPW[resolvedBuf.length]);
+      const line=getLine(pwDigit,savedPat);
+      resolvedBuf.push(line.includes(pressed)?pwDigit:-1);
+      buildKeypad(true);
+
+      if(resolvedBuf.length===savedPW.length){
+        busy=true;
+        const ok=resolvedBuf.every((v,i)=>v===parseInt(savedPW[i]));
+        if(ok){
+          showDoor('open');setMsg('열렸습니다!','msg-ok');
+          setTimeout(()=>{showKeypad();resolvedBuf=[];busy=false;buildKeypad(true);setMsg('');},2400);
+        }else{
+          showDoor('shake');setMsg('잘못된 비밀번호입니다','msg-err');
+          setTimeout(()=>{showKeypad();resolvedBuf=[];busy=false;buildKeypad(true);setMsg('');},1600);
+        }
+      }
+    }
+
+    showKeypad();
+    buildKeypad(false);
+  </script>
+</body>
+</html>
